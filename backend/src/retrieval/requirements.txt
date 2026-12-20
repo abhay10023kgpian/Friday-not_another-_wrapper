@@ -12,4 +12,5 @@ langchain_groq
 pinecone
 langchain_elasticsearch
 pinecone_text
+langsmith
 

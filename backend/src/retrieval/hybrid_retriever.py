@@ -1,3 +1,5 @@
+from langchain_groq import ChatGroq
+from langchain_openai import ChatOpenAI
 import os
 from dotenv import load_dotenv
 from typing import Literal
@@ -21,7 +23,7 @@ from langchain_core.documents import Document
 from langchain_core.prompts import ChatPromptTemplate
 
 from langgraph.graph import StateGraph, START, END
-from src.retrieval.model import State, get_llm
+from src.retrieval.model import State, get_llm, get_relevence_llm
 
 llm = get_llm()
 
@@ -86,7 +88,8 @@ is_relevant_prompt = ChatPromptTemplate.from_messages(
     ]
 )
 
-relvenceLLM = llm.with_structured_output(RelvenceDecision)
+
+relvenceLLM = get_relevence_llm().with_structured_output(RelvenceDecision,method="json_schema")
 
 def is_relevent(state : State):
     relevent_docs : List[Document] = []
@@ -110,12 +113,13 @@ direct_generation_prompt = ChatPromptTemplate.from_messages(
     [
         (
             "system",
-            "Answer the question using only your general knowledge.\n"
+            "Answer the question using only your general knowledge unless provided system context.\n"
             "Do NOT assume access to external documents.\n"
             "If you are unsure or the answer requires specific sources, say:\n"
             "'I don't know based on my general knowledge.'"
         ),
         ("human", "{question}"),
+        ("system", "{context}"),
     ]
 )
 
@@ -123,7 +127,8 @@ direct_generation_prompt = ChatPromptTemplate.from_messages(
 def generate_direct(state: State):
     out = llm.invoke(
         direct_generation_prompt.format_messages(
-            question=state["question"]
+            question=state["question"],
+            context=state["context"]
         )
     )
     return {
@@ -180,9 +185,8 @@ def sql_retriever(state: State):
     ).content
 
     rows = execute_sql_query(sql_query)
-    docs = [Document(page_content=str(row)) for row in rows]
 
-    return {"docs": docs}
+    return {"context": rows}
 
 def build_graph():
     graph = StateGraph(State)
@@ -204,7 +208,7 @@ def build_graph():
     )
 
     graph.add_edge("hybrid_retriever", "is_relevant")
-    graph.add_edge("sql_retriever", "is_relevant")
+    graph.add_edge("sql_retriever", "generate_direct")
     
     graph.add_edge("is_relevant", "generate_from_context")
     graph.add_edge("generate_from_context", END)
@@ -236,7 +240,7 @@ def chatbot():
         if question.lower() == 'exit':
             break
         
-        res = app.invoke({"question": question,"tool_selected": "generate_direct", "docs": [], "relevant_docs":[], "answer": ""})
+        res = app.invoke({"question": question,"tool_selected": "generate_direct", "docs": [],"context":[], "relevant_docs":[], "answer": ""})
         print(f"Question: {res['question']}")
         print(100*"-")
         print("Answer:", res["answer"])

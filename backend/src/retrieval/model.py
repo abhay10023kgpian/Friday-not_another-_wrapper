@@ -14,6 +14,16 @@ def get_llm() -> ChatGroq:
     )
     return llm
 
+def get_relevence_llm() :
+    relevence_llm = ChatGroq( 
+    model="openai/gpt-oss-20b",
+    temperature=0,
+    max_tokens=800
+    )
+
+    return relevence_llm
+
+
 class State(TypedDict):
     question : str
     tool_selected : Literal["sql_retriever", "hybrid_retriever", "generate_direct"]

@@ -2,7 +2,7 @@ from dotenv import load_dotenv
 from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 import os
 from langchain_community.document_loaders import PyPDFLoader
-from langchain_elasticsearch import ElasticsearchStore
+from langchain_elasticsearch import DenseVectorStrategy, ElasticsearchStore
 
 load_dotenv()
 
@@ -19,8 +19,9 @@ def getStore(docName: str) -> ElasticsearchStore:
         es_url="http://localhost:9200",
         # es_api_key=os.environ["ES_API_KEY"],
         embedding=embeddings,
-        strategy=ElasticsearchStore.ApproxRetrievalStrategy(
-            hybrid=True
+        strategy=DenseVectorStrategy(
+            hybrid=True,
+            rrf=False, #expired 30 day free trial, still performs good with standard calculating algorithms
         ),
     )
 

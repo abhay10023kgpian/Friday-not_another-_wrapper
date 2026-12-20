@@ -2,6 +2,7 @@ from langchain_core.prompts import ChatPromptTemplate, SystemMessagePromptTempla
 from sqlalchemy import text
 from src.retrieval.model import get_llm
 from src.infrastructure.database.postgres.connections import get_connection
+from langsmith import traceable
 #prompt to generate sql query from natural language with strict system message that no delete update operations are allowed and only select queries are allowed
 query_generation_prompt = ChatPromptTemplate.from_messages(
     [
@@ -27,6 +28,7 @@ query_generation_prompt = ChatPromptTemplate.from_messages(
 def get_query_generation_prompt() -> ChatPromptTemplate:
     return query_generation_prompt
 
+@traceable(name="run_postgres_sql_query", run_type="tool")
 def execute_sql_query(query: str):
     try:
         with get_connection() as connection:
